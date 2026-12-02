@@ -682,7 +682,8 @@ function cleanQty(){const o={};for(const k in S.qty){if(S.qty[k]>0)o[k]=S.qty[k]
 
 /* ---------- photo store (IndexedDB) ---------- */
 let idbP=null;
-function idb(){if(idbP)return idbP;idbP=new Promise((res,rej)=>{const r=indexedDB.open("encore-binder-share"+(IS_SERIES?"-series":""),1);
+const IDB_NAME="encore-binder-share"+(IS_SERIES?"-series":"");
+function idb(){if(idbP)return idbP;idbP=new Promise((res,rej)=>{const r=indexedDB.open(IDB_NAME,1);
   r.onupgradeneeded=()=>r.result.createObjectStore("photos");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return idbP}
 function idbRun(fn){return idb().then(db=>new Promise((res,rej)=>{const tx=db.transaction("photos","readwrite");fn(tx.objectStore("photos"));
   tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)}))}
@@ -1301,7 +1302,7 @@ function openMore(view){moreView=view||null;
     pk.addEventListener("change",()=>setTheme(pk.value));
   } else if(view==="import"){
     body.innerHTML=`<div class="grab"></div><h3>목록 붙여넣기</h3>
-      <div class="help">스프레드시트에서 줄을 복사해 붙여넣으세요. 칸 순서는<br><code>번호, 이름, 탄, 등급, 타입, 브랜드, 배출처, 부위, 코디, 수량, 메모</code><br>타입, 브랜드, 코디, 수량, 메모는 비워도 돼요. 코디가 여러 개면 "/"로 나눠 적어 주세요 (예: 오로라 코디 / 스타 코디). 패러렐 카드는 번호 뒤에 ★를 붙여 주세요 (예: 1-01★). 처음 보는 브랜드 이름은 자동으로 브랜드 목록에 추가돼요. 번호가 같은 카드가 이미 있으면 새로 만들지 않고 정보만 고쳐요.</div>
+      <div class="help">스프레드시트에서 줄을 복사해 붙여넣으세요. 칸 순서는<br><code>번호, 이름, 탄, 등급, 타입, 브랜드, 배출처, 부위, 코디, 수량, 메모</code><br>타입, 브랜드, 코디, 수량, 메모는 비워도 돼요. 첫 줄에 칸 이름(머리글)을 적으면 순서가 달라도 칸 이름으로 읽고, "일본어 이름" 칸을 넣으면 일본어 이름에 바로 들어가요. 코디가 여러 개면 "/"로 나눠 적어 주세요 (예: 오로라 코디 / 스타 코디). 패러렐 카드는 번호 뒤에 ★를 붙여 주세요 (예: 1-01★). 처음 보는 브랜드 이름은 자동으로 브랜드 목록에 추가돼요. 번호가 같은 카드가 이미 있으면 새로 만들지 않고 정보만 고쳐요.</div>
       <div class="field"><textarea id="impText" rows="8" placeholder="1-01	스타 리본 탑스	1탄	앙코르 레어	게임기체	상의	스타 리본	1"></textarea></div>
       <p class="muted" id="impInfo" style="margin:8px 0 12px">붙여넣으면 몇 장을 읽었는지 알려 드려요</p>
       <div class="row"><button class="btn" data-act="back">뒤로</button><button class="btn primary grow" id="impGo" disabled>추가하기</button></div>`;
@@ -1310,8 +1311,8 @@ function openMore(view){moreView=view||null;
       $("#impGo").disabled=!r.rows.length; $("#impGo").textContent=r.rows.length?`${r.rows.length}장 추가하기`:"추가하기"});
     setTimeout(()=>ta.focus(),50);
   } else if(view==="export"){
-    const head="번호\t이름\t탄\t등급\t타입\t브랜드\t배출처\t부위\t코디\t수량\t메모";
-    const bs=blockSorter(S.cards),lines=S.cards.slice().sort((a,b)=>cmp(a.dan,b.dan)||bs(a,b)).map(c=>[dispNo(c),c.name,c.dan,rarsOf(c).map(r=>RAR[r]||r).join(" + "),TYPE[c.type]||"",brandById(c.brand)?brandById(c.brand).name:"",SRC[c.source],PART[c.part],coordsOf(c).join(" / "),q(c.id),(c.memo||"").replace(/[\t\r\n]+/g," ")].join("\t"));
+    const head="번호\t이름\t탄\t등급\t타입\t브랜드\t배출처\t부위\t코디\t수량\t메모\t일본어 이름";
+    const bs=blockSorter(S.cards),lines=S.cards.slice().sort((a,b)=>cmp(a.dan,b.dan)||bs(a,b)).map(c=>[dispNo(c),c.name,c.dan,rarsOf(c).map(r=>RAR[r]||r).join(" + "),TYPE[c.type]||"",brandById(c.brand)?brandById(c.brand).name:"",SRC[c.source],PART[c.part],coordsOf(c).join(" / "),q(c.id),(c.memo||"").replace(/[\t\r\n]+/g," "),(c.jname||"").replace(/[\t\r\n]+/g," ")].join("\t"));
     body.innerHTML=`<div class="grab"></div><h3>목록 복사하기</h3>
       <p class="muted" style="margin-bottom:10px">전체 선택해서 복사한 뒤 스프레드시트에 붙여넣으면 백업이 돼요. 다시 붙여넣기로 불러올 수도 있어요.</p>
       <div class="field"><textarea id="expText" rows="9" readonly>${esc([head,...lines].join("\n"))}</textarea></div>
@@ -1324,7 +1325,8 @@ function openMore(view){moreView=view||null;
         <button class="arropt" role="radio" data-arr="coord" aria-checked="${S.arrange==="coord"}"><b>코디별</b><small>번호순을 지키되, 같은 코디(상의·하의·슈즈·악세사리)가 두 페이지로 나뉠 것 같으면 남은 칸을 비우고 다음 페이지에서 시작해요. 여러 코디에 쓰이는 카드는 번호가 이어지는 코디 쪽에 넣어요</small></button>
         <button class="arropt" role="radio" data-arr="custom" aria-checked="${S.arrange==="custom"}"><b>본인 설정</b><small>카드 자리를 직접 정해요. 바인더의 탄 이름 옆 "자리 바꾸기"를 누르고, 카드 두 개를 차례로 누르면 자리가 바뀌어요. 처음에는 코디별 배열에서 시작해요</small></button>
       </div>
-      <p class="muted" style="font-size:12px;margin-top:10px">코디 이름으로 검색할 때는 정리 방식과 상관없이 검색 결과만 모아 보여요.</p>`;
+      <p class="muted" style="font-size:12px;margin-top:10px">코디 이름으로 검색할 때는 정리 방식과 상관없이 검색 결과만 모아 보여요.</p>
+      ${IS_SERIES?seriesCleanHTML():""}`;
   } else {
     body.innerHTML=`<div class="grab"></div><h3>더보기</h3>${moreTabs()}<div class="menu">
       <button class="btn" data-act="theme"><span class="menu-sw" style="background:${esc(S.theme)}"></span>테마 색 바꾸기<small>연분홍 대신 바인더의 메인 색을 골라요. 하얀색 포인트는 그대로예요</small></button>
@@ -1346,6 +1348,7 @@ function openMore(view){moreView=view||null;
 }
 $("#moreBody").addEventListener("click",async e=>{
   const a=e.target.closest("[data-act]"); if(e.target.id==="impGo")return doImport();
+  if(a&&/^sclean-/.test(a.dataset.act||"")){seriesClean(a.dataset.act);return}
   const mt=e.target.closest("[data-mt]");if(mt){S.moreTab=mt.dataset.mt;openMore();return}
   const ar=e.target.closest("[data-arr]");if(ar){setArrange(ar.dataset.arr);openMore();toast(`바인더 정리 방식: ${ARR_LABEL[ar.dataset.arr]}`);return}
   if(!a)return; const act=a.dataset.act;
@@ -1374,14 +1377,19 @@ function mapRarity(s){s=norm(s);if(/^(cp|캠페인)/.test(s)&&RAR.CP)return "CP"
 function mapSource(s){s=norm(s);if(/게임|기체|arcade|배출/.test(s))return "arcade";if(/프로모|promo|특전/.test(s))return "promo";return null}
 function mapType(s){s=norm(s);if(/러블리|lovely|큐트|cute/.test(s))return "lovely";if(/쿨|cool/.test(s))return "cool";if(/섹시|sexy/.test(s))return "sexy";if(/팝|pop/.test(s))return "pop";return ""}
 function mapPart(s){s=norm(s);if(/풀코디|풀|full/.test(s))return "full";if(/원피스|one|dress/.test(s))return "dress";if(/상의|탑|top/.test(s))return "top";if(/하의|보텀|바텀|bottom|스커트|팬츠/.test(s))return "bottom";if(/슈즈|신발|shoe/.test(s))return "shoes";if(/악세|액세|헤어|acc/.test(s))return "acc";return null}
+// 첫 줄에 머리글이 있으면 칸 이름으로 읽어요 ("일본어 이름" 칸도 알아봐요). 머리글이 없으면 기본 순서로 읽어요
+const IMP_HEAD={no:/^번호$/,name:/^(이름|카드이름|한국어이름)$/,jname:/^(일본어이름|일본어|jname)$/,dan:/^탄$/,rarity:/^등급$/,type:/^타입$/,brand:/^브랜드$/,source:/^배출처$/,part:/^부위$/,coord:/^코디(이름)?$/,qty:/^수량$/,memo:/^메모$/};
+const IMP_DEF={no:0,name:1,dan:2,rarity:3,type:4,brand:5,source:6,part:7,coord:8,qty:9};
 function parseImport(text){
-  const rows=[],bad=[];
+  const rows=[],bad=[]; let col=null;
   text.split(/\r?\n/).forEach((line,i)=>{
-    if(!line.trim())return; const c=line.includes("\t")?line.split("\t"):line.split(",");
+    if(!line.trim())return; const tab=line.includes("\t"); const c=tab?line.split("\t"):line.split(",");
     const cell=k=>(c[k]||"").trim();
-    if(i===0&&/번호|이름/.test(cell(0)+cell(1)))return;
-    const star=!IS_SERIES&&/★|싸인|패러렐/.test(cell(0));
-    const r={star,no:cell(0).replace(/★|싸인|패러렐/g,"").trim(),name:cell(1),dan:cell(2),rarity:IS_SERIES?(mapRars(cell(3))[0]||null):mapRarity(cell(3)),rars:IS_SERIES?mapRars(cell(3)):null,type:mapType(cell(4)),brandName:cell(5),source:mapSource(cell(6)),part:mapPart(cell(7)),coord:cell(8),qty:parseInt(cell(9),10)||0,memo:c.slice(10).join(line.includes("\t")?" ":",").trim()};
+    if(i===0&&/번호|이름/.test(cell(0)+cell(1))){const m={};c.forEach((h,j)=>{const n=norm(h);for(const k in IMP_HEAD)if(m[k]==null&&IMP_HEAD[k].test(n))m[k]=j});if(m.no!=null&&m.name!=null)col=m;return}
+    const at=k=>{const m=col||IMP_DEF;return m[k]==null?"":cell(m[k])};
+    const memo=col?at("memo"):c.slice(10).join(tab?" ":",").trim();
+    const star=!IS_SERIES&&/★|싸인|패러렐/.test(at("no"));
+    const r={star,no:at("no").replace(/★|싸인|패러렐/g,"").trim(),name:at("name"),jname:at("jname"),dan:at("dan"),rarity:IS_SERIES?(mapRars(at("rarity"))[0]||null):mapRarity(at("rarity")),rars:IS_SERIES?mapRars(at("rarity")):null,type:mapType(at("type")),brandName:at("brand"),source:mapSource(at("source")),part:mapPart(at("part")),coord:at("coord"),qty:parseInt(at("qty"),10)||0,memo};
     if(!r.name||!r.rarity||!r.source||!r.part){bad.push(i+1);return} rows.push(r);
   });
   return {rows,bad};
@@ -1391,7 +1399,7 @@ function doImport(){
   rows.forEach(r=>{
     r.no=fmtNo(r.no,r.source);
     const ex=r.no?S.cards.find(c=>!!c.star===r.star&&(c.no===r.no||baseNo(c.no)===baseNo(r.no)&&c.source===r.source)):null;
-    const data={no:r.no,name:r.name,dan:r.dan,rarity:r.rarity,source:r.source,part:r.part}; if(r.rars&&r.rars.length>1)data.rars=r.rars; if(r.star)data.star=true; if(r.type)data.type=r.type; if(r.brandName){let b=S.brands.find(x=>norm(x.name)===norm(r.brandName));if(!b){b={id:"b"+uid().slice(1),name:r.brandName};S.brands.push(b);newBrand=true}data.brand=b.id} if(r.coord){const cs=[...new Set(r.coord.split("/").map(x=>x.trim()).filter(Boolean))];if(cs.length){data.coord=cs[0];if(cs.length>1)data.coords=cs}} if(r.memo)data.memo=r.memo;
+    const data={no:r.no,name:r.name,dan:r.dan,rarity:r.rarity,source:r.source,part:r.part}; if(r.rars&&r.rars.length>1)data.rars=r.rars; if(r.star)data.star=true; if(r.type)data.type=r.type; if(r.brandName){let b=S.brands.find(x=>norm(x.name)===norm(r.brandName));if(!b){b={id:"b"+uid().slice(1),name:r.brandName};S.brands.push(b);newBrand=true}data.brand=b.id} if(r.jname)data.jname=r.jname; if(r.coord){const cs=[...new Set(r.coord.split("/").map(x=>x.trim()).filter(Boolean))];if(cs.length){data.coord=cs[0];if(cs.length>1)data.coords=cs}} if(r.memo)data.memo=r.memo;
     let id; if(ex){Object.assign(ex,data);if(!r.star)delete ex.star; if(!r.type)delete ex.type; if(!r.brandName)delete ex.brand; if(!r.coord)delete ex.coord; if(!data.coords)delete ex.coords; if(!data.rars)delete ex.rars; if(!r.memo)delete ex.memo;id=ex.id;updated++} else {id=uid();S.cards.push({id,...data});added++}
     if(r.qty>0)S.qty[id]=Math.min(99,r.qty);
   });
@@ -1512,7 +1520,7 @@ $("#logoInput").addEventListener("change",async e=>{
 dBrand.addEventListener("close",()=>{if(dForm.open){const cur=document.querySelector('[data-pick="brand"] [aria-pressed="true"]');const $bp=$("#brandPick");if($bp)$bp.innerHTML=brandPickHTML(cur&&brandById(cur.dataset.v)?cur.dataset.v:"none")}});
 
 const PREFIX_CACHE="encore-share-";
-const APP_VERSION="2026.11.19-11";
+const APP_VERSION="2026.12.02-1";
 async function hardReload(){
   toast("최신 버전을 받는 중이에요");
   try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.filter(r=>location.href.startsWith(r.scope)).map(r=>r.unregister()))}}catch(e){}
@@ -1883,11 +1891,12 @@ async function makeSeekImage(){
     const fl=["30px Jua","20px 'Gowun Dodum'"].map(f=>document.fonts.load(f,txt).catch(()=>{}));
     try{await Promise.race([Promise.all(fl).then(()=>document.fonts.ready),new Promise(r=>setTimeout(r,6000))])}catch(e){}}
   const DISP='"Jua","Apple SD Gothic Neo","Malgun Gothic",sans-serif',BODY='"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-  const W=1080,PAD=48,COLS=4,GAP=24,cw=(W-PAD*2-GAP*(COLS-1))/COLS,ch=Math.round(cw*88/63);
+  // 한 줄에 6장 (8장은 이름이 너무 작아져서 6장으로 정했어요). 폭을 넓혀 글자 크기는 예전과 비슷하게 유지해요
+  const W=1440,PAD=56,COLS=6,GAP=18,cw=(W-PAD*2-GAP*(COLS-1))/COLS,ch=Math.round(cw*88/63);
   const NO_H=30,NAME_H=58,CELL_H=ch+NO_H+NAME_H+20,SEC_HEAD=86,SEC_PAD=20,GRP_H=52,GRP_GAP=10;
   secs.forEach(s=>{const gs=[];s.list.forEach(c=>{const k=danOf(c);if(!gs.length||gs[gs.length-1].dan!==k)gs.push({dan:k,list:[]});gs[gs.length-1].list.push(c)});s.groups=gs});
   const secH=s=>SEC_HEAD+s.groups.reduce((a,g,i)=>a+(i?GRP_GAP:0)+GRP_H+Math.ceil(g.list.length/COLS)*CELL_H,0)+SEC_PAD;
-  const HEAD=170,FOOT=70;
+  const HEAD=184,FOOT=76;
   const H=HEAD+secs.reduce((a,s)=>a+secH(s)+28,0)+FOOT;
   const css=getComputedStyle(document.documentElement),cv0=(k,d)=>(css.getPropertyValue(k)||"").trim()||d;
   const C={hi:cv0("--cover-hi","#FFF2F6"),cover:cv0("--cover","#FFD1DE"),cover2:cv0("--cover-2","#F5A7C0"),ink:cv0("--cover-ink","#5A2A3C"),soft:cv0("--cover-soft","#8A4A62"),accent:cv0("--accent","#E06A94"),deep:cv0("--pink-deep","#D65E8A"),pink:cv0("--pink","#F5A7C0")};
@@ -1896,15 +1905,15 @@ async function makeSeekImage(){
   // 배경
   x.fillStyle=C.hi;x.fillRect(0,0,W,H);
   const g=x.createLinearGradient(0,0,W,HEAD);g.addColorStop(0,C.cover);g.addColorStop(1,C.cover2);x.fillStyle=g;x.fillRect(0,0,W,HEAD-24);
-  x.fillStyle=C.ink;x.font=`44px ${DISP}`;x.textBaseline="alphabetic";x.fillText("아이카츠 앙코르 카드 거래",PAD,88);
-  x.fillStyle=C.soft;x.font=`22px ${BODY}`;const d=new Date();
-  x.fillText(`${secs.map(s=>`${SK_TITLE[s.m]} ${s.list.length}종`).join(" · ")}`,PAD,124);
-  x.textAlign="right";x.fillText(`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`,W-PAD,124);x.textAlign="left";
+  x.fillStyle=C.ink;x.font=`54px ${DISP}`;x.textBaseline="alphabetic";x.fillText("아이카츠 앙코르 카드 거래",PAD,96);
+  x.fillStyle=C.soft;x.font=`26px ${BODY}`;const d=new Date();
+  x.fillText(`${secs.map(s=>`${SK_TITLE[s.m]} ${s.list.length}종`).join(" · ")}`,PAD,138);
+  x.textAlign="right";x.fillText(`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`,W-PAD,138);x.textAlign="left";
   const imgs={};await Promise.all(secs.flatMap(s=>s.list).map(async c=>{const src=S.photos[c.id]||(c.photo?"/_blob/"+c.photo:"")||rpUrl(c);imgs[c.id]=await loadSrcImg(src)}));
   let y=HEAD;
   for(const s of secs){const h=secH(s);
     x.save();rr(0,x,PAD-20,y,W-(PAD-20)*2,h,28);x.fillStyle="#FFFFFF";x.fill();x.strokeStyle=C.pink;x.globalAlpha=.45;x.lineWidth=2;x.stroke();x.restore();
-    const pillC=PILL[s.m];x.font=`30px ${DISP}`;const tw=x.measureText(SK_TITLE[s.m]).width;
+    const pillC=PILL[s.m];x.font=`32px ${DISP}`;const tw=x.measureText(SK_TITLE[s.m]).width;
     rr(0,x,PAD,y+24,tw+44,48,24);x.fillStyle=pillC;x.fill();x.fillStyle="#FFFFFF";x.fillText(SK_TITLE[s.m],PAD+22,y+59);
     const tot=s.list.reduce((a,c)=>a+(S.seek[s.m][c.id]||0),0);x.fillStyle=C.soft;x.font=`22px ${BODY}`;x.fillText(`${s.list.length}종 · ${tot}장`,PAD+tw+60,y+56);
     let gy=y+SEC_HEAD;
@@ -1921,11 +1930,11 @@ async function makeSeekImage(){
         const sh=SHAPE[c.part];if(sh){const k=cw*.7/64;x.save();x.translate(cx+cw/2-32*k,ty+ch/2-32*k);x.scale(k,k);const p=new Path2D(sh[0]);x.fillStyle="#FFFFFF";x.strokeStyle=tc;x.lineWidth=3.2;x.lineJoin="round";x.stroke(p);x.fill(p,sh[1]);if(sh[3]){x.fillStyle=tc;x.fill(new Path2D(sh[3]))}x.restore()}}
       x.restore();x.save();rr(0,x,cx,ty,cw,ch,12);x.strokeStyle="rgba(150,60,90,.25)";x.lineWidth=2;x.stroke();x.restore();
       const n=S.seek[s.m][c.id]||0;if(n>1){x.font=`26px ${DISP}`;const t=`×${n}`,w2=x.measureText(t).width+22;rr(0,x,cx+cw-w2-8,ty+ch-46,w2,38,19);x.fillStyle="#FFFFFF";x.fill();x.strokeStyle=C.pink;x.lineWidth=3;x.stroke();x.fillStyle=C.deep;x.fillText(t,cx+cw-w2+3,ty+ch-18)}
-      x.font=`19px ${BODY}`;x.fillStyle=C.soft;x.textAlign="center";x.fillText(wrapLines(x,dispNo(c)||"번호 없음",cw,1)[0]||"",cx+cw/2,ty+ch+26);
+      x.font=`20px ${BODY}`;x.fillStyle=C.soft;x.textAlign="center";x.fillText(wrapLines(x,dispNo(c)||"번호 없음",cw,1)[0]||"",cx+cw/2,ty+ch+26);
       x.font=`22px ${DISP}`;x.fillStyle=C.ink;wrapLines(x,c.name,cw,2).forEach((l,j)=>x.fillText(l,cx+cw/2,ty+ch+NO_H+24+j*27));x.textAlign="left";
     });});
     y+=h+28}
-  x.fillStyle=C.soft;x.font=`18px ${BODY}`;x.textAlign="center";x.fillText("아이카츠! 앙코르 비공식 팬 정리 · 카드 이미지의 권리는 반다이 등에 있습니다",W/2,H-32);x.textAlign="left";
+  x.fillStyle=C.soft;x.font=`22px ${BODY}`;x.textAlign="center";x.fillText("아이카츠! 앙코르 비공식 팬 정리 · 카드 이미지의 권리는 반다이 등에 있습니다",W/2,H-32);x.textAlign="left";
   let blob;try{blob=await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error("blob")),"image/png"))}catch(e){toast("이미지를 만들지 못했어요");return}
   const fn=`거래-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.png`;
   let dl=null;try{dl=window.claude&&await window.claude.use("downloads")}catch(e){}
@@ -2050,6 +2059,41 @@ $("#binder").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");
   $("#binder").addEventListener("wheel",e=>{const p=e.target.closest(".pages");if(!p||+p.dataset.n<2||e.ctrlKey)return;if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
     if(!e.shiftKey)return;e.preventDefault();turnPage(p,e.deltaY>0?1:-1)},{passive:false});
 })();
+
+/* ---------- 이전 시리즈 바인더 비우기 (휴대폰 저장 공간 확보) ---------- */
+let scArm=null,scUsage="";
+function seriesCleanHTML(){
+  if(!scUsage&&navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{scUsage=`이 사이트가 휴대폰에서 쓰는 공간: 약 ${fmtSize(e.usage||0)}`;const el=$("#scUsage");if(el)el.textContent=scUsage}).catch(()=>{});
+  const nPh=Object.keys(S.photos).filter(k=>!k.startsWith("logo-")).length;
+  const b=(act,label,warn)=>`<button class="btn${act==="sclean-all"?" danger":""}" style="width:100%;margin-top:8px" data-act="${act}">${scArm===act?warn:label}</button>`;
+  return `<p class="set-h">이전 시리즈 바인더 비우기</p>
+    <p class="muted" id="scUsage" style="font-size:12.5px;margin:0 2px 6px">${scUsage||"사용 공간 확인 중…"}</p>
+    <p class="muted" style="font-size:12.5px;margin:0 2px 4px">이 휴대폰에 저장된 이전 시리즈 기록만 지워요. 앙코르 바인더와 브랜드·로고는 그대로예요. 실수 방지를 위해 두 번 눌러야 지워져요.</p>
+    ${b("sclean-photos",`직접 넣은 사진 지우기 (${nPh}장)`,"한 번 더 누르면 사진을 지워요")}
+    ${b("sclean-cache","GitHub 사진 저장본 지우기","한 번 더 누르면 저장본을 지워요")}
+    ${b("sclean-all","이전 시리즈 전부 지우기 (카드·수량·사진·설정)","정말 전부 지울까요? 한 번 더 누르세요")}
+    <p class="muted" style="font-size:12px;margin:6px 2px 0">GitHub 사진 저장본은 지워도 볼 때 다시 받아 와요. 백업 코드에 올라간 기록은 지워지지 않아요.</p>`}
+function fmtSize(b){return b>=1073741824?(b/1073741824).toFixed(1)+"GB":b>=1048576?Math.round(b/1048576)+"MB":Math.max(1,Math.round(b/1024))+"KB"}
+async function clearSeriesPhotos(){const db=await idb();await new Promise((res,rej)=>{const tx=db.transaction("photos","readwrite");tx.objectStore("photos").clear();tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});
+  for(const k of Object.keys(S.photos))if(!k.startsWith("logo-"))delete S.photos[k];savedPhotos=Object.assign({},S.photos)}
+async function clearSeriesPhotoCache(){let n=0;try{for(const key of await caches.keys()){if(!/photos$/.test(key))continue;const c=await caches.open(key);for(const rq of await c.keys())if(/\/series-photos\//.test(rq.url)){await c.delete(rq);n++}}}catch(e){}
+  for(const u in rpRot){if(rpRot[u])URL.revokeObjectURL(rpRot[u]);delete rpRot[u]}return n}
+async function seriesClean(act){
+  if(!IS_SERIES)return;
+  if(scArm!==act){scArm=act;openMore();setTimeout(()=>{if(scArm===act){scArm=null;if(dMore.open&&S.moreTab==="set")openMore()}},4000);return}
+  scArm=null;
+  try{
+    if(act==="sclean-photos"){toast("사진을 지우는 중…");await clearSeriesPhotos();render();toast("직접 넣은 사진을 지웠어요")}
+    else if(act==="sclean-cache"){const n=await clearSeriesPhotoCache();toast(`GitHub 사진 저장본 ${n}장을 지웠어요`)}
+    else if(act==="sclean-all"){toast("이전 시리즈를 비우는 중…");
+      try{await clearSeriesPhotos()}catch(e){}
+      await clearSeriesPhotoCache();
+      try{if(idbP){const db=await idbP;db.close()}}catch(e){}
+      const name=IDB_NAME;await new Promise(r=>{try{const q=indexedDB.deleteDatabase(name);q.onsuccess=q.onerror=q.onblocked=()=>r()}catch(e){r()}});
+      const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("series-"))ks.push(k)}ks.forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+      toast("이전 시리즈를 비웠어요. 다시 여는 중…");setTimeout(()=>location.reload(),600);return}
+  }catch(e){toast("지우지 못했어요. 어플을 껐다 켠 뒤 다시 해 주세요")}
+  scUsage="";if(dMore.open)openMore()}
 
 /* ---------- zip 사진 풀기 ---------- */
 let jszipP=null;
